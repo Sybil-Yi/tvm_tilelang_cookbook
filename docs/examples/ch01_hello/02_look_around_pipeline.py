@@ -17,6 +17,7 @@
 
 import tilelang
 import tilelang.language as T
+from tilelang import tvm
 
 
 @tilelang.jit
@@ -50,14 +51,24 @@ def main():
     print("===== TIR (after parse, before any pass) =====")
     print(prim_func.script())
 
-    # 阶段二：lower 后拿到 CompiledArtifact
-    artifact = tilelang.lower(prim_func, target="cuda")
-    print("===== device_mod (after lowering pipeline) =====")
-    print(artifact.device_mod.script())
+    # # 阶段二：lower 后拿到 CompiledArtifact
+    # artifact = tilelang.lower(prim_func, target="cuda")
+    # print("===== device_mod (after lowering pipeline) =====")
+    # print(artifact.device_mod.script())
 
-    # 阶段三：codegen 输出的 CUDA 源码
-    print("===== kernel_source (CUDA C++) =====")
-    print(artifact.kernel_source)
+    # # 阶段三：codegen 输出的 CUDA 源码
+    # print("===== kernel_source (CUDA C++) =====")
+    # print(artifact.kernel_source)
+
+    with tvm.target.Target("hip"):
+        # 阶段二：lower 后拿到 CompiledArtifact
+        artifact = tilelang.lower(prim_func, target="hip")
+        print("===== device_mod (after lowering pipeline) =====")
+        print(artifact.device_mod.script())
+
+        # 阶段三：codegen 输出的 CUDA 源码
+        print("===== kernel_source (CUDA C++) =====")
+        print(artifact.kernel_source)
 
     # 完整走完 6 个阶段，拿到可调用 kernel
     kernel = matmul.compile(**cfg)

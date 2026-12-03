@@ -1,0 +1,22 @@
+2026-11-27 17:22:02  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:132): TileLang begins to compile kernel `add` with `out_idx=[-1]`
+2026-11-27 17:22:05  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:140): TileLang completes to compile kernel `add`
+ok! kernel_source:
+#include <hip/hip_runtime.h>
+#include <tl_templates/hcu/atomic.h>
+#include <tl_templates/hcu/gemm.h>
+#include <tl_templates/hcu/copy.h>
+#include <tl_templates/hcu/reduce.h>
+#include <tl_templates/hcu/ldsm.h>
+#include <tl_templates/hcu/threadblock_swizzle.h>
+#include <tl_templates/hcu/debug.h>
+#include <tl_templates/hcu/barrier.h>
+
+extern "C" __global__ void __launch_bounds__(128) add_kernel(float* __restrict__ A, float* __restrict__ B, float* __restrict__ C) {
+  extern __shared__ __align__(1024) uchar buf_dyn_shmem[];
+  ((float*)buf_dyn_shmem)[((int)threadIdx.x)] = A[((((int)blockIdx.x) * 128) + ((int)threadIdx.x))];
+  ((float*)buf_dyn_shmem)[(((int)threadIdx.x) + 128)] = B[((((int)blockIdx.x) * 128) + ((int)threadIdx.x))];
+  ((float*)buf_dyn_shmem)[((int)threadIdx.x)] = (((float*)buf_dyn_shmem)[((int)threadIdx.x)] + ((float*)buf_dyn_shmem)[(((int)threadIdx.x) + 128)]);
+  tl::amd_buffer_store<float, 1, false>(tl::bit_cast<tl::thread_buffer<float, 1>>(((float*)buf_dyn_shmem)[((int)threadIdx.x)]), reinterpret_cast<float*>(C), ((((int)blockIdx.x) * 128) + ((int)threadIdx.x)), true, 4096);
+}
+
+

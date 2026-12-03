@@ -1,0 +1,16 @@
+===== add_one.script() =====
+# from tvm.script import tir as T
+
+@T.prim_func
+def add_one(A: T.Buffer((16,), "float32"), B: T.Buffer((16,), "float32")):
+    for i in range(16):
+        B[i] = A[i] + T.float32(1.0)
+===== IR tree walker output =====
+Traceback (most recent call last):
+  File "/wksp/tl-learning/tilelang/tvm_tilelang_cookbook/docs/examples/ch02_tir_basics/01_primfunc_add_one.py", line 70, in <module>
+    main()
+  File "/wksp/tl-learning/tilelang/tvm_tilelang_cookbook/docs/examples/ch02_tir_basics/01_primfunc_add_one.py", line 66, in main
+    walk(add_one.body)
+  File "/wksp/tl-learning/tilelang/tvm_tilelang_cookbook/docs/examples/ch02_tir_basics/01_primfunc_add_one.py", line 38, in walk
+    print(f"{pad}For var={node.loop_var.name_hint} extent={node.extent}")
+AttributeError: 'Var' object has no attribute 'name_hint'

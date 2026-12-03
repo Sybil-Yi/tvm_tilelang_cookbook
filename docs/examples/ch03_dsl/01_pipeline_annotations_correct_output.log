@@ -1,0 +1,464 @@
+============================================================
+num_stages = 1
+============================================================
+===== device_mod (after lowering pipeline) =====
+# from tvm.script import ir as I
+# from tvm.script import tir as T
+
+@I.ir_module
+class Module:
+    @T.prim_func
+    def matmul_kernel(A: T.handle("float16", "global"), B: T.handle("float16", "global"), C: T.handle("float16", "global")):
+        T.func_attr({"calling_conv": 2, "dyn_shared_memory_buf": 16384, "target": T.target({"keys": ["hip", "gpu"], "kind": "hip", "max_num_threads": 256, "max_shared_memory_per_block": 65536, "max_threads_per_block": 256, "mcpu": "gfx938", "mtriple": "amdgcn-amd-amdhsa-hcc", "tag": "", "thread_warp_size": 64}), "thread_extent": {"blockIdx.x": 8, "blockIdx.y": 8, "threadIdx.x": 128, "threadIdx.y": 1, "threadIdx.z": 1}, "tir.is_global_func": T.bool(True), "tir.kernel_launch_params": ["blockIdx.x", "blockIdx.y", "threadIdx.x", "threadIdx.y", "threadIdx.z", "tir.use_dyn_shared_memory"], "tir.noalias": True, "tl.non_restrict_params": [], "tl.readonly_param_indices": [0, 1]})
+        C_1 = T.decl_buffer((1048576,), "float16", data=C)
+        C_local = T.handle("float32", "local")
+        C_local_1 = T.decl_buffer((128,), data=C_local, scope="local")
+        C_local_cast = T.handle("float16", "local")
+        C_local_cast_1 = T.decl_buffer((4,), "float16", data=C_local_cast, scope="local")
+        buf_dyn_shmem = T.handle("uint8", "shared.dyn")
+        B_shared = T.decl_buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        B_local = T.handle("float16", "local")
+        B_local_1 = T.decl_buffer((32,), "float16", data=B_local, scope="local")
+        A_shared = T.decl_buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        A_local = T.handle("float16", "local")
+        A_local_1 = T.decl_buffer((16,), "float16", data=A_local, scope="local")
+        B_shared_1 = T.decl_buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        B_local_2 = T.handle("float16", "local")
+        B_local_3 = T.decl_buffer((32,), "float16", data=B_local_2, scope="local")
+        A_shared_1 = T.decl_buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        A_local_2 = T.handle("float16", "local")
+        A_local_3 = T.decl_buffer((16,), "float16", data=A_local_2, scope="local")
+        C_local_2 = T.decl_buffer((128,), data=C_local, scope="local")
+        bx = T.launch_thread("blockIdx.x", 8)
+        buf_dyn_shmem = T.allocate([16384], "uint8", "shared.dyn")
+        C_local = T.allocate([128], "float32", "local")
+        C_local_cast = T.allocate([4], "float16", "local")
+        by = T.launch_thread("blockIdx.y", 8)
+        thread_binding = T.launch_thread("threadIdx.x", 128)
+        ty = T.launch_thread("threadIdx.y", 1)
+        tz = T.launch_thread("threadIdx.z", 1)
+        for i in T.unroll(32):
+            C_local_3 = T.Buffer((128,), data=C_local, scope="local")
+            C_local_3[i * 4:i * 4 + 4] = T.Broadcast(T.float32(0.0), 4)
+        with T.attr(0, "async_scope", 1):
+            for i in T.unroll(8):
+                T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 8 * 32 + T.bitwise_xor(thread_binding % 8, thread_binding // 16) * 4, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), A, by * 131072 + i * 16384 + thread_binding // 8 * 1024 + thread_binding % 8 * 4, 1, 1), 4)
+        with T.attr(0, "async_scope", 1):
+            for i in T.unroll(8):
+                T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 32 * 128 + T.bitwise_xor(thread_binding % 32, i % 4 * 4 + thread_binding // 32) * 4 + 4096, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), B, i * 4096 + thread_binding // 32 * 1024 + bx * 128 + thread_binding % 32 * 4, 1, 1), 4)
+        T.ptx_commit_group()
+        for ko in T.serial(31, annotations={"tl_pipelined_num_stages": 1}):
+            T.ptx_wait_group(0)
+            T.tvm_storage_sync("shared")
+            with T.attr(0, "lexical_alloc_scope", 1):
+                A_local_2 = T.allocate([16], "float16", "local")
+                B_local_2 = T.allocate([32], "float16", "local")
+                for ki in range(2):
+                    for i in range(4):
+                        A_local_4 = T.Buffer((16,), "float16", data=A_local_2, scope="local")
+                        A_shared_2 = T.Buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                        A_local_4[i * 4:i * 4 + 4] = A_shared_2[thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4:thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4 + 4]
+                    for j, local_id in T.grid(8, 4):
+                        B_local_4 = T.Buffer((32,), "float16", data=B_local_2, scope="local")
+                        B_shared_2 = T.Buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                        B_local_4[j * 4 + local_id] = B_shared_2[ki * 2048 + thread_binding % 64 // 16 * 512 + local_id * 128 + T.bitwise_xor(j * 4 + thread_binding % 16 // 4, thread_binding % 64 // 16 * 4 + local_id) * 4 + thread_binding % 4 + 4096]
+                    for i, j in T.grid(4, 8):
+                        T.tvm_mfma("f32_16x16x16_f16_lit_lts", "row", "row", "float16x4", "float16x4", "float32x4", A_local_2, i, B_local_2, j, C_local, i * 8 + j)
+            with T.attr(0, "async_scope", 1):
+                T.tvm_storage_sync("shared.dyn")
+                for i in T.unroll(8):
+                    T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 8 * 32 + T.bitwise_xor(thread_binding % 8, thread_binding // 16) * 4, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), A, by * 131072 + i * 16384 + thread_binding // 8 * 1024 + ko * 32 + thread_binding % 8 * 4 + 32, 1, 1), 4)
+            with T.attr(0, "async_scope", 1):
+                for i in T.unroll(8):
+                    T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 32 * 128 + T.bitwise_xor(thread_binding % 32, i % 4 * 4 + thread_binding // 32) * 4 + 4096, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), B, ko * 32768 + i * 4096 + thread_binding // 32 * 1024 + bx * 128 + thread_binding % 32 * 4 + 32768, 1, 1), 4)
+            T.ptx_commit_group()
+        T.ptx_wait_group(0)
+        T.tvm_storage_sync("shared")
+        with T.attr(0, "lexical_alloc_scope", 1):
+            A_local = T.allocate([16], "float16", "local")
+            B_local = T.allocate([32], "float16", "local")
+            for ki in range(2):
+                for i in range(4):
+                    A_local_4 = T.Buffer((16,), "float16", data=A_local, scope="local")
+                    A_shared_2 = T.Buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                    A_local_4[i * 4:i * 4 + 4] = A_shared_2[thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4:thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4 + 4]
+                for j, local_id in T.grid(8, 4):
+                    B_local_4 = T.Buffer((32,), "float16", data=B_local, scope="local")
+                    B_shared_2 = T.Buffer((4096,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                    B_local_4[j * 4 + local_id] = B_shared_2[ki * 2048 + thread_binding % 64 // 16 * 512 + local_id * 128 + T.bitwise_xor(j * 4 + thread_binding % 16 // 4, thread_binding % 64 // 16 * 4 + local_id) * 4 + thread_binding % 4 + 4096]
+                for i, j in T.grid(4, 8):
+                    T.tvm_mfma("f32_16x16x16_f16_lit_lts", "row", "row", "float16x4", "float16x4", "float32x4", A_local, i, B_local, j, C_local, i * 8 + j)
+        for i in T.unroll(32):
+            C_local_cast_2 = T.Buffer((4,), "float16", data=C_local_cast, scope="local")
+            C_local_3 = T.Buffer((128,), data=C_local, scope="local")
+            C_local_cast_2[0:4] = T.Cast("float16x4", C_local_3[i * 4:i * 4 + 4])
+            C_2 = T.Buffer((1048576,), "float16", data=C)
+            C_2[by * 131072 + thread_binding // 64 * 65536 + i // 8 * 16384 + thread_binding % 16 * 1024 + bx * 128 + i % 8 * 16 + thread_binding % 64 // 16 * 4:by * 131072 + thread_binding // 64 * 65536 + i // 8 * 16384 + thread_binding % 16 * 1024 + bx * 128 + i % 8 * 16 + thread_binding % 64 // 16 * 4 + 4] = C_local_cast_2[0:4]
+===== kernel_source (CUDA C++) =====
+#include <hip/hip_runtime.h>
+#include <tl_templates/hcu/atomic.h>
+#include <tl_templates/hcu/gemm.h>
+#include <tl_templates/hcu/copy.h>
+#include <tl_templates/hcu/reduce.h>
+#include <tl_templates/hcu/ldsm.h>
+#include <tl_templates/hcu/threadblock_swizzle.h>
+#include <tl_templates/hcu/debug.h>
+#include <tl_templates/hcu/barrier.h>
+
+extern "C" __global__ void __launch_bounds__(128) matmul_kernel(half_t* __restrict__ A, half_t* __restrict__ B, half_t* __restrict__ C) {
+  extern __shared__ __align__(1024) uchar buf_dyn_shmem[];
+  float C_local[128];
+  half_t C_local_cast[4];
+  #pragma unroll
+  for (int i = 0; i < 32; ++i) {
+    float broadcast_var = 0.000000e+00f;
+    *(float4*)(C_local + (i * 4)) = make_float4(broadcast_var, broadcast_var, broadcast_var, broadcast_var);
+  }
+  #pragma unroll
+  for (int i_1 = 0; i_1 < 8; ++i_1) {
+    tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[(((i_1 * 512) + ((((int)threadIdx.x) >> 3) * 32)) + (((((int)threadIdx.x) & 7) ^ (((int)threadIdx.x) >> 4)) * 4))])), (&(A[((((((int)blockIdx.y) * 131072) + (i_1 * 16384)) + ((((int)threadIdx.x) >> 3) * 1024)) + ((((int)threadIdx.x) & 7) * 4))])));
+  }
+  #pragma unroll
+  for (int i_2 = 0; i_2 < 8; ++i_2) {
+    tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[((((i_2 * 512) + ((((int)threadIdx.x) >> 5) * 128)) + (((((int)threadIdx.x) & 31) ^ (((i_2 & 3) * 4) + (((int)threadIdx.x) >> 5))) * 4)) + 4096)])), (&(B[((((i_2 * 4096) + ((((int)threadIdx.x) >> 5) * 1024)) + (((int)blockIdx.x) * 128)) + ((((int)threadIdx.x) & 31) * 4))])));
+  }
+  tl::cp_async_commit();
+  for (int ko = 0; ko < 31; ++ko) {
+    tl::cp_async_wait<0>();
+    __syncthreads();
+    {
+      half_t A_local[16];
+      half_t B_local[32];
+      for (int ki = 0; ki < 2; ++ki) {
+        for (int i_3 = 0; i_3 < 4; ++i_3) {
+          *(uint2*)(A_local + (i_3 * 4)) = *(uint2*)(((half_t*)buf_dyn_shmem) + (((((((int)threadIdx.x) >> 6) * 2048) + (i_3 * 512)) + ((((int)threadIdx.x) & 15) * 32)) + ((((ki * 4) + ((((int)threadIdx.x) & 63) >> 4)) ^ ((((int)threadIdx.x) & 15) >> 1)) * 4)));
+        }
+        for (int j = 0; j < 8; ++j) {
+          for (int local_id = 0; local_id < 4; ++local_id) {
+            B_local[((j * 4) + local_id)] = ((half_t*)buf_dyn_shmem)[((((((ki * 2048) + (((((int)threadIdx.x) & 63) >> 4) * 512)) + (local_id * 128)) + ((((j * 4) + ((((int)threadIdx.x) & 15) >> 2)) ^ ((((((int)threadIdx.x) & 63) >> 4) * 4) + local_id)) * 4)) + (((int)threadIdx.x) & 3)) + 4096)];
+          }
+        }
+        for (int i_4 = 0; i_4 < 4; ++i_4) {
+          for (int j_1 = 0; j_1 < 8; ++j_1) {
+            *(((float32x4*)C_local) + ((i_4 * 8) + j_1)) = __builtin_hcu_mmac_f32_16x16x16_f16_lit_lts(*(((float16x4*)A_local) + i_4), *(((float16x4*)B_local) + j_1), *(((float32x4*)C_local) + ((i_4 * 8) + j_1)), 1, 0);
+          }
+        }
+      }
+    }
+    __syncthreads();
+    #pragma unroll
+    for (int i_5 = 0; i_5 < 8; ++i_5) {
+      tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[(((i_5 * 512) + ((((int)threadIdx.x) >> 3) * 32)) + (((((int)threadIdx.x) & 7) ^ (((int)threadIdx.x) >> 4)) * 4))])), (&(A[((((((((int)blockIdx.y) * 131072) + (i_5 * 16384)) + ((((int)threadIdx.x) >> 3) * 1024)) + (ko * 32)) + ((((int)threadIdx.x) & 7) * 4)) + 32)])));
+    }
+    #pragma unroll
+    for (int i_6 = 0; i_6 < 8; ++i_6) {
+      tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[((((i_6 * 512) + ((((int)threadIdx.x) >> 5) * 128)) + (((((int)threadIdx.x) & 31) ^ (((i_6 & 3) * 4) + (((int)threadIdx.x) >> 5))) * 4)) + 4096)])), (&(B[((((((ko * 32768) + (i_6 * 4096)) + ((((int)threadIdx.x) >> 5) * 1024)) + (((int)blockIdx.x) * 128)) + ((((int)threadIdx.x) & 31) * 4)) + 32768)])));
+    }
+    tl::cp_async_commit();
+  }
+  tl::cp_async_wait<0>();
+  __syncthreads();
+  {
+    half_t A_local_1[16];
+    half_t B_local_1[32];
+    for (int ki_1 = 0; ki_1 < 2; ++ki_1) {
+      for (int i_7 = 0; i_7 < 4; ++i_7) {
+        *(uint2*)(A_local_1 + (i_7 * 4)) = *(uint2*)(((half_t*)buf_dyn_shmem) + (((((((int)threadIdx.x) >> 6) * 2048) + (i_7 * 512)) + ((((int)threadIdx.x) & 15) * 32)) + ((((ki_1 * 4) + ((((int)threadIdx.x) & 63) >> 4)) ^ ((((int)threadIdx.x) & 15) >> 1)) * 4)));
+      }
+      for (int j_2 = 0; j_2 < 8; ++j_2) {
+        for (int local_id_1 = 0; local_id_1 < 4; ++local_id_1) {
+          B_local_1[((j_2 * 4) + local_id_1)] = ((half_t*)buf_dyn_shmem)[((((((ki_1 * 2048) + (((((int)threadIdx.x) & 63) >> 4) * 512)) + (local_id_1 * 128)) + ((((j_2 * 4) + ((((int)threadIdx.x) & 15) >> 2)) ^ ((((((int)threadIdx.x) & 63) >> 4) * 4) + local_id_1)) * 4)) + (((int)threadIdx.x) & 3)) + 4096)];
+        }
+      }
+      for (int i_8 = 0; i_8 < 4; ++i_8) {
+        for (int j_3 = 0; j_3 < 8; ++j_3) {
+          *(((float32x4*)C_local) + ((i_8 * 8) + j_3)) = __builtin_hcu_mmac_f32_16x16x16_f16_lit_lts(*(((float16x4*)A_local_1) + i_8), *(((float16x4*)B_local_1) + j_3), *(((float32x4*)C_local) + ((i_8 * 8) + j_3)), 1, 0);
+        }
+      }
+    }
+  }
+  #pragma unroll
+  for (int i_9 = 0; i_9 < 32; ++i_9) {
+    uint2 __1;
+    float4 v_ = *(float4*)(C_local + (i_9 * 4));
+    *((half_t*)(&(((half2*)(&(__1.x)))->x))) = (half_t)(v_.x);
+    *((half_t*)(&(((half2*)(&(__1.x)))->y))) = (half_t)(v_.y);
+    *((half_t*)(&(((half2*)(&(__1.y)))->x))) = (half_t)(v_.z);
+    *((half_t*)(&(((half2*)(&(__1.y)))->y))) = (half_t)(v_.w);
+    *(uint2*)(C_local_cast + 0) = __1;
+    tl::amd_buffer_store<half_t, 4, false>(tl::bit_cast<tl::thread_buffer<half_t, 4>>(*(uint2*)(C_local_cast + 0)), reinterpret_cast<half_t*>(C), (((((((((int)blockIdx.y) * 131072) + ((((int)threadIdx.x) >> 6) * 65536)) + ((i_9 >> 3) * 16384)) + ((((int)threadIdx.x) & 15) * 1024)) + (((int)blockIdx.x) * 128)) + ((i_9 & 7) * 16)) + (((((int)threadIdx.x) & 63) >> 4) * 4)), true, 1048576);
+  }
+}
+
+
+============================================================
+num_stages = 3
+============================================================
+===== device_mod (after lowering pipeline) =====
+# from tvm.script import ir as I
+# from tvm.script import tir as T
+
+@I.ir_module
+class Module:
+    @T.prim_func
+    def matmul_kernel(A: T.handle("float16", "global"), B: T.handle("float16", "global"), C: T.handle("float16", "global")):
+        T.func_attr({"calling_conv": 2, "dyn_shared_memory_buf": 49152, "target": T.target({"keys": ["hip", "gpu"], "kind": "hip", "max_num_threads": 256, "max_shared_memory_per_block": 65536, "max_threads_per_block": 256, "mcpu": "gfx938", "mtriple": "amdgcn-amd-amdhsa-hcc", "tag": "", "thread_warp_size": 64}), "thread_extent": {"blockIdx.x": 8, "blockIdx.y": 8, "threadIdx.x": 128, "threadIdx.y": 1, "threadIdx.z": 1}, "tir.is_global_func": T.bool(True), "tir.kernel_launch_params": ["blockIdx.x", "blockIdx.y", "threadIdx.x", "threadIdx.y", "threadIdx.z", "tir.use_dyn_shared_memory"], "tir.noalias": True, "tl.non_restrict_params": [], "tl.readonly_param_indices": [0, 1]})
+        C_1 = T.decl_buffer((1048576,), "float16", data=C)
+        C_local = T.handle("float32", "local")
+        C_local_1 = T.decl_buffer((128,), data=C_local, scope="local")
+        C_local_cast = T.handle("float16", "local")
+        C_local_cast_1 = T.decl_buffer((4,), "float16", data=C_local_cast, scope="local")
+        buf_dyn_shmem = T.handle("uint8", "shared.dyn")
+        B_shared = T.decl_buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        B_local = T.handle("float16", "local")
+        B_local_1 = T.decl_buffer((32,), "float16", data=B_local, scope="local")
+        A_shared = T.decl_buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        A_local = T.handle("float16", "local")
+        A_local_1 = T.decl_buffer((16,), "float16", data=A_local, scope="local")
+        B_shared_1 = T.decl_buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        B_local_2 = T.handle("float16", "local")
+        B_local_3 = T.decl_buffer((32,), "float16", data=B_local_2, scope="local")
+        A_shared_1 = T.decl_buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        A_local_2 = T.handle("float16", "local")
+        A_local_3 = T.decl_buffer((16,), "float16", data=A_local_2, scope="local")
+        B_shared_2 = T.decl_buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        B_local_4 = T.handle("float16", "local")
+        B_local_5 = T.decl_buffer((32,), "float16", data=B_local_4, scope="local")
+        A_shared_2 = T.decl_buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+        A_local_4 = T.handle("float16", "local")
+        A_local_5 = T.decl_buffer((16,), "float16", data=A_local_4, scope="local")
+        C_local_2 = T.decl_buffer((128,), data=C_local, scope="local")
+        bx = T.launch_thread("blockIdx.x", 8)
+        buf_dyn_shmem = T.allocate([49152], "uint8", "shared.dyn")
+        C_local = T.allocate([128], "float32", "local")
+        C_local_cast = T.allocate([4], "float16", "local")
+        by = T.launch_thread("blockIdx.y", 8)
+        thread_binding = T.launch_thread("threadIdx.x", 128)
+        ty = T.launch_thread("threadIdx.y", 1)
+        tz = T.launch_thread("threadIdx.z", 1)
+        for i in T.unroll(32):
+            C_local_3 = T.Buffer((128,), data=C_local, scope="local")
+            C_local_3[i * 4:i * 4 + 4] = T.Broadcast(T.float32(0.0), 4)
+        with T.attr(0, "tl.pipeline_mvb_num_stages", 3):
+            with T.attr(0, "async_scope", 1):
+                T.attr(0, "tl.pipeline_mvb_stage_expr", 0)
+                T.attr(0, "tl.pipeline_mvb_parity_expr", 0)
+                for i in T.unroll(8):
+                    T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 8 * 32 + T.bitwise_xor(thread_binding % 8, thread_binding // 16) * 4, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), A, by * 131072 + i * 16384 + thread_binding // 8 * 1024 + thread_binding % 8 * 4, 1, 1), 4)
+            with T.attr(0, "async_scope", 1):
+                T.attr(0, "tl.pipeline_mvb_stage_expr", 0)
+                T.attr(0, "tl.pipeline_mvb_parity_expr", 0)
+                for i in T.unroll(8):
+                    T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 32 * 128 + T.bitwise_xor(thread_binding % 32, i % 4 * 4 + thread_binding // 32) * 4 + 12288, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), B, i * 4096 + thread_binding // 32 * 1024 + bx * 128 + thread_binding % 32 * 4, 1, 1), 4)
+            T.ptx_commit_group()
+            with T.attr(0, "async_scope", 1):
+                T.attr(0, "tl.pipeline_mvb_stage_expr", 1)
+                T.attr(0, "tl.pipeline_mvb_parity_expr", 0)
+                for i in T.unroll(8):
+                    T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 8 * 32 + T.bitwise_xor(thread_binding % 8, thread_binding // 16) * 4 + 4096, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), A, by * 131072 + i * 16384 + thread_binding // 8 * 1024 + thread_binding % 8 * 4 + 32, 1, 1), 4)
+            with T.attr(0, "async_scope", 1):
+                T.attr(0, "tl.pipeline_mvb_stage_expr", 1)
+                T.attr(0, "tl.pipeline_mvb_parity_expr", 0)
+                for i in T.unroll(8):
+                    T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, i * 512 + thread_binding // 32 * 128 + T.bitwise_xor(thread_binding % 32, i % 4 * 4 + thread_binding // 32) * 4 + 16384, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), B, i * 4096 + thread_binding // 32 * 1024 + bx * 128 + thread_binding % 32 * 4 + 32768, 1, 1), 4)
+            T.ptx_commit_group()
+            for ko in T.serial(30, annotations={"tl_pipelined_num_stages": 3}):
+                with T.attr(0, "async_scope", 1):
+                    T.attr(0, "tl.pipeline_mvb_stage_expr", (ko + 2) % 3)
+                    T.attr(0, "tl.pipeline_mvb_parity_expr", (ko + 2) % 6 // 3)
+                    T.tvm_storage_sync("shared.dyn")
+                    for i in T.unroll(8):
+                        T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, (ko + 2) % 3 * 4096 + i * 512 + thread_binding // 8 * 32 + T.bitwise_xor(thread_binding % 8, thread_binding // 16) * 4, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), A, by * 131072 + i * 16384 + thread_binding // 8 * 1024 + ko * 32 + thread_binding % 8 * 4 + 64, 1, 1), 4)
+                with T.attr(0, "async_scope", 1):
+                    T.attr(0, "tl.pipeline_mvb_stage_expr", (ko + 2) % 3)
+                    T.attr(0, "tl.pipeline_mvb_parity_expr", (ko + 2) % 6 // 3)
+                    for i in T.unroll(8):
+                        T.ptx_cp_async(T.tvm_access_ptr(T.type_annotation("float16"), buf_dyn_shmem, (ko + 2) % 3 * 4096 + i * 512 + thread_binding // 32 * 128 + T.bitwise_xor(thread_binding % 32, i % 4 * 4 + thread_binding // 32) * 4 + 12288, 1, 2), T.tvm_access_ptr(T.type_annotation("float16"), B, ko * 32768 + i * 4096 + thread_binding // 32 * 1024 + bx * 128 + thread_binding % 32 * 4 + 65536, 1, 1), 4)
+                T.ptx_commit_group()
+                T.ptx_wait_group(2)
+                T.tvm_storage_sync("shared")
+                T.attr(0, "tl.pipeline_mvb_stage_expr", ko % 3)
+                T.attr(0, "tl.pipeline_mvb_parity_expr", ko % 6 // 3)
+                T.attr(0, "lexical_alloc_scope", 1)
+                A_local_4 = T.allocate([16], "float16", "local")
+                B_local_4 = T.allocate([32], "float16", "local")
+                for ki in range(2):
+                    for i in range(4):
+                        A_local_6 = T.Buffer((16,), "float16", data=A_local_4, scope="local")
+                        A_shared_3 = T.Buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                        A_local_6[i * 4:i * 4 + 4] = A_shared_3[ko % 3 * 4096 + thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4:ko % 3 * 4096 + thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4 + 4]
+                    for j, local_id in T.grid(8, 4):
+                        B_local_6 = T.Buffer((32,), "float16", data=B_local_4, scope="local")
+                        B_shared_3 = T.Buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                        B_local_6[j * 4 + local_id] = B_shared_3[ko % 3 * 4096 + ki * 2048 + thread_binding % 64 // 16 * 512 + local_id * 128 + T.bitwise_xor(j * 4 + thread_binding % 16 // 4, thread_binding % 64 // 16 * 4 + local_id) * 4 + thread_binding % 4 + 12288]
+                    for i, j in T.grid(4, 8):
+                        T.tvm_mfma("f32_16x16x16_f16_lit_lts", "row", "row", "float16x4", "float16x4", "float32x4", A_local_4, i, B_local_4, j, C_local, i * 8 + j)
+            T.ptx_wait_group(2)
+            T.tvm_storage_sync("shared")
+            with T.attr(0, "tl.pipeline_mvb_stage_expr", 0):
+                T.attr(0, "tl.pipeline_mvb_parity_expr", 0)
+                T.attr(0, "lexical_alloc_scope", 1)
+                A_local_2 = T.allocate([16], "float16", "local")
+                B_local_2 = T.allocate([32], "float16", "local")
+                for ki in range(2):
+                    for i in range(4):
+                        A_local_6 = T.Buffer((16,), "float16", data=A_local_2, scope="local")
+                        A_shared_3 = T.Buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                        A_local_6[i * 4:i * 4 + 4] = A_shared_3[thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4:thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4 + 4]
+                    for j, local_id in T.grid(8, 4):
+                        B_local_6 = T.Buffer((32,), "float16", data=B_local_2, scope="local")
+                        B_shared_3 = T.Buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                        B_local_6[j * 4 + local_id] = B_shared_3[ki * 2048 + thread_binding % 64 // 16 * 512 + local_id * 128 + T.bitwise_xor(j * 4 + thread_binding % 16 // 4, thread_binding % 64 // 16 * 4 + local_id) * 4 + thread_binding % 4 + 12288]
+                    for i, j in T.grid(4, 8):
+                        T.tvm_mfma("f32_16x16x16_f16_lit_lts", "row", "row", "float16x4", "float16x4", "float32x4", A_local_2, i, B_local_2, j, C_local, i * 8 + j)
+            T.ptx_wait_group(0)
+            T.tvm_storage_sync("shared")
+            T.attr(0, "tl.pipeline_mvb_stage_expr", 1)
+            T.attr(0, "tl.pipeline_mvb_parity_expr", 0)
+            T.attr(0, "lexical_alloc_scope", 1)
+            A_local = T.allocate([16], "float16", "local")
+            B_local = T.allocate([32], "float16", "local")
+            for ki in range(2):
+                for i in range(4):
+                    A_local_6 = T.Buffer((16,), "float16", data=A_local, scope="local")
+                    A_shared_3 = T.Buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                    A_local_6[i * 4:i * 4 + 4] = A_shared_3[thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4 + 4096:thread_binding // 64 * 2048 + i * 512 + thread_binding % 16 * 32 + T.bitwise_xor(ki * 4 + thread_binding % 64 // 16, thread_binding % 16 // 2) * 4 + 4096 + 4]
+                for j, local_id in T.grid(8, 4):
+                    B_local_6 = T.Buffer((32,), "float16", data=B_local, scope="local")
+                    B_shared_3 = T.Buffer((12288,), "float16", data=buf_dyn_shmem, scope="shared.dyn")
+                    B_local_6[j * 4 + local_id] = B_shared_3[ki * 2048 + thread_binding % 64 // 16 * 512 + local_id * 128 + T.bitwise_xor(j * 4 + thread_binding % 16 // 4, thread_binding % 64 // 16 * 4 + local_id) * 4 + thread_binding % 4 + 16384]
+                for i, j in T.grid(4, 8):
+                    T.tvm_mfma("f32_16x16x16_f16_lit_lts", "row", "row", "float16x4", "float16x4", "float32x4", A_local, i, B_local, j, C_local, i * 8 + j)
+        for i in T.unroll(32):
+            C_local_cast_2 = T.Buffer((4,), "float16", data=C_local_cast, scope="local")
+            C_local_3 = T.Buffer((128,), data=C_local, scope="local")
+            C_local_cast_2[0:4] = T.Cast("float16x4", C_local_3[i * 4:i * 4 + 4])
+            C_2 = T.Buffer((1048576,), "float16", data=C)
+            C_2[by * 131072 + thread_binding // 64 * 65536 + i // 8 * 16384 + thread_binding % 16 * 1024 + bx * 128 + i % 8 * 16 + thread_binding % 64 // 16 * 4:by * 131072 + thread_binding // 64 * 65536 + i // 8 * 16384 + thread_binding % 16 * 1024 + bx * 128 + i % 8 * 16 + thread_binding % 64 // 16 * 4 + 4] = C_local_cast_2[0:4]
+===== kernel_source (CUDA C++) =====
+#include <hip/hip_runtime.h>
+#include <tl_templates/hcu/atomic.h>
+#include <tl_templates/hcu/gemm.h>
+#include <tl_templates/hcu/copy.h>
+#include <tl_templates/hcu/reduce.h>
+#include <tl_templates/hcu/ldsm.h>
+#include <tl_templates/hcu/threadblock_swizzle.h>
+#include <tl_templates/hcu/debug.h>
+#include <tl_templates/hcu/barrier.h>
+
+extern "C" __global__ void __launch_bounds__(128) matmul_kernel(half_t* __restrict__ A, half_t* __restrict__ B, half_t* __restrict__ C) {
+  extern __shared__ __align__(1024) uchar buf_dyn_shmem[];
+  float C_local[128];
+  half_t C_local_cast[4];
+  #pragma unroll
+  for (int i = 0; i < 32; ++i) {
+    float broadcast_var = 0.000000e+00f;
+    *(float4*)(C_local + (i * 4)) = make_float4(broadcast_var, broadcast_var, broadcast_var, broadcast_var);
+  }
+  #pragma unroll
+  for (int i_1 = 0; i_1 < 8; ++i_1) {
+    tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[(((i_1 * 512) + ((((int)threadIdx.x) >> 3) * 32)) + (((((int)threadIdx.x) & 7) ^ (((int)threadIdx.x) >> 4)) * 4))])), (&(A[((((((int)blockIdx.y) * 131072) + (i_1 * 16384)) + ((((int)threadIdx.x) >> 3) * 1024)) + ((((int)threadIdx.x) & 7) * 4))])));
+  }
+  #pragma unroll
+  for (int i_2 = 0; i_2 < 8; ++i_2) {
+    tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[((((i_2 * 512) + ((((int)threadIdx.x) >> 5) * 128)) + (((((int)threadIdx.x) & 31) ^ (((i_2 & 3) * 4) + (((int)threadIdx.x) >> 5))) * 4)) + 12288)])), (&(B[((((i_2 * 4096) + ((((int)threadIdx.x) >> 5) * 1024)) + (((int)blockIdx.x) * 128)) + ((((int)threadIdx.x) & 31) * 4))])));
+  }
+  tl::cp_async_commit();
+  #pragma unroll
+  for (int i_3 = 0; i_3 < 8; ++i_3) {
+    tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[((((i_3 * 512) + ((((int)threadIdx.x) >> 3) * 32)) + (((((int)threadIdx.x) & 7) ^ (((int)threadIdx.x) >> 4)) * 4)) + 4096)])), (&(A[(((((((int)blockIdx.y) * 131072) + (i_3 * 16384)) + ((((int)threadIdx.x) >> 3) * 1024)) + ((((int)threadIdx.x) & 7) * 4)) + 32)])));
+  }
+  #pragma unroll
+  for (int i_4 = 0; i_4 < 8; ++i_4) {
+    tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[((((i_4 * 512) + ((((int)threadIdx.x) >> 5) * 128)) + (((((int)threadIdx.x) & 31) ^ (((i_4 & 3) * 4) + (((int)threadIdx.x) >> 5))) * 4)) + 16384)])), (&(B[(((((i_4 * 4096) + ((((int)threadIdx.x) >> 5) * 1024)) + (((int)blockIdx.x) * 128)) + ((((int)threadIdx.x) & 31) * 4)) + 32768)])));
+  }
+  tl::cp_async_commit();
+  for (int ko = 0; ko < 30; ++ko) {
+    __syncthreads();
+    #pragma unroll
+    for (int i_5 = 0; i_5 < 8; ++i_5) {
+      tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[((((((ko + 2) % 3) * 4096) + (i_5 * 512)) + ((((int)threadIdx.x) >> 3) * 32)) + (((((int)threadIdx.x) & 7) ^ (((int)threadIdx.x) >> 4)) * 4))])), (&(A[((((((((int)blockIdx.y) * 131072) + (i_5 * 16384)) + ((((int)threadIdx.x) >> 3) * 1024)) + (ko * 32)) + ((((int)threadIdx.x) & 7) * 4)) + 64)])));
+    }
+    #pragma unroll
+    for (int i_6 = 0; i_6 < 8; ++i_6) {
+      tl::cp_async_gs<8>((&(((half_t*)buf_dyn_shmem)[(((((((ko + 2) % 3) * 4096) + (i_6 * 512)) + ((((int)threadIdx.x) >> 5) * 128)) + (((((int)threadIdx.x) & 31) ^ (((i_6 & 3) * 4) + (((int)threadIdx.x) >> 5))) * 4)) + 12288)])), (&(B[((((((ko * 32768) + (i_6 * 4096)) + ((((int)threadIdx.x) >> 5) * 1024)) + (((int)blockIdx.x) * 128)) + ((((int)threadIdx.x) & 31) * 4)) + 65536)])));
+    }
+    tl::cp_async_commit();
+    tl::cp_async_wait<2>();
+    __syncthreads();
+    {
+      half_t A_local[16];
+      half_t B_local[32];
+      for (int ki = 0; ki < 2; ++ki) {
+        for (int i_7 = 0; i_7 < 4; ++i_7) {
+          *(uint2*)(A_local + (i_7 * 4)) = *(uint2*)(((half_t*)buf_dyn_shmem) + ((((((ko % 3) * 4096) + ((((int)threadIdx.x) >> 6) * 2048)) + (i_7 * 512)) + ((((int)threadIdx.x) & 15) * 32)) + ((((ki * 4) + ((((int)threadIdx.x) & 63) >> 4)) ^ ((((int)threadIdx.x) & 15) >> 1)) * 4)));
+        }
+        for (int j = 0; j < 8; ++j) {
+          for (int local_id = 0; local_id < 4; ++local_id) {
+            B_local[((j * 4) + local_id)] = ((half_t*)buf_dyn_shmem)[((((((((ko % 3) * 4096) + (ki * 2048)) + (((((int)threadIdx.x) & 63) >> 4) * 512)) + (local_id * 128)) + ((((j * 4) + ((((int)threadIdx.x) & 15) >> 2)) ^ ((((((int)threadIdx.x) & 63) >> 4) * 4) + local_id)) * 4)) + (((int)threadIdx.x) & 3)) + 12288)];
+          }
+        }
+        for (int i_8 = 0; i_8 < 4; ++i_8) {
+          for (int j_1 = 0; j_1 < 8; ++j_1) {
+            *(((float32x4*)C_local) + ((i_8 * 8) + j_1)) = __builtin_hcu_mmac_f32_16x16x16_f16_lit_lts(*(((float16x4*)A_local) + i_8), *(((float16x4*)B_local) + j_1), *(((float32x4*)C_local) + ((i_8 * 8) + j_1)), 1, 0);
+          }
+        }
+      }
+    }
+  }
+  tl::cp_async_wait<2>();
+  __syncthreads();
+  {
+    half_t A_local_1[16];
+    half_t B_local_1[32];
+    for (int ki_1 = 0; ki_1 < 2; ++ki_1) {
+      for (int i_9 = 0; i_9 < 4; ++i_9) {
+        *(uint2*)(A_local_1 + (i_9 * 4)) = *(uint2*)(((half_t*)buf_dyn_shmem) + (((((((int)threadIdx.x) >> 6) * 2048) + (i_9 * 512)) + ((((int)threadIdx.x) & 15) * 32)) + ((((ki_1 * 4) + ((((int)threadIdx.x) & 63) >> 4)) ^ ((((int)threadIdx.x) & 15) >> 1)) * 4)));
+      }
+      for (int j_2 = 0; j_2 < 8; ++j_2) {
+        for (int local_id_1 = 0; local_id_1 < 4; ++local_id_1) {
+          B_local_1[((j_2 * 4) + local_id_1)] = ((half_t*)buf_dyn_shmem)[((((((ki_1 * 2048) + (((((int)threadIdx.x) & 63) >> 4) * 512)) + (local_id_1 * 128)) + ((((j_2 * 4) + ((((int)threadIdx.x) & 15) >> 2)) ^ ((((((int)threadIdx.x) & 63) >> 4) * 4) + local_id_1)) * 4)) + (((int)threadIdx.x) & 3)) + 12288)];
+        }
+      }
+      for (int i_10 = 0; i_10 < 4; ++i_10) {
+        for (int j_3 = 0; j_3 < 8; ++j_3) {
+          *(((float32x4*)C_local) + ((i_10 * 8) + j_3)) = __builtin_hcu_mmac_f32_16x16x16_f16_lit_lts(*(((float16x4*)A_local_1) + i_10), *(((float16x4*)B_local_1) + j_3), *(((float32x4*)C_local) + ((i_10 * 8) + j_3)), 1, 0);
+        }
+      }
+    }
+  }
+  tl::cp_async_wait<0>();
+  __syncthreads();
+  {
+    half_t A_local_2[16];
+    half_t B_local_2[32];
+    for (int ki_2 = 0; ki_2 < 2; ++ki_2) {
+      for (int i_11 = 0; i_11 < 4; ++i_11) {
+        *(uint2*)(A_local_2 + (i_11 * 4)) = *(uint2*)(((half_t*)buf_dyn_shmem) + ((((((((int)threadIdx.x) >> 6) * 2048) + (i_11 * 512)) + ((((int)threadIdx.x) & 15) * 32)) + ((((ki_2 * 4) + ((((int)threadIdx.x) & 63) >> 4)) ^ ((((int)threadIdx.x) & 15) >> 1)) * 4)) + 4096));
+      }
+      for (int j_4 = 0; j_4 < 8; ++j_4) {
+        for (int local_id_2 = 0; local_id_2 < 4; ++local_id_2) {
+          B_local_2[((j_4 * 4) + local_id_2)] = ((half_t*)buf_dyn_shmem)[((((((ki_2 * 2048) + (((((int)threadIdx.x) & 63) >> 4) * 512)) + (local_id_2 * 128)) + ((((j_4 * 4) + ((((int)threadIdx.x) & 15) >> 2)) ^ ((((((int)threadIdx.x) & 63) >> 4) * 4) + local_id_2)) * 4)) + (((int)threadIdx.x) & 3)) + 16384)];
+        }
+      }
+      for (int i_12 = 0; i_12 < 4; ++i_12) {
+        for (int j_5 = 0; j_5 < 8; ++j_5) {
+          *(((float32x4*)C_local) + ((i_12 * 8) + j_5)) = __builtin_hcu_mmac_f32_16x16x16_f16_lit_lts(*(((float16x4*)A_local_2) + i_12), *(((float16x4*)B_local_2) + j_5), *(((float32x4*)C_local) + ((i_12 * 8) + j_5)), 1, 0);
+        }
+      }
+    }
+  }
+  #pragma unroll
+  for (int i_13 = 0; i_13 < 32; ++i_13) {
+    uint2 __1;
+    float4 v_ = *(float4*)(C_local + (i_13 * 4));
+    *((half_t*)(&(((half2*)(&(__1.x)))->x))) = (half_t)(v_.x);
+    *((half_t*)(&(((half2*)(&(__1.x)))->y))) = (half_t)(v_.y);
+    *((half_t*)(&(((half2*)(&(__1.y)))->x))) = (half_t)(v_.z);
+    *((half_t*)(&(((half2*)(&(__1.y)))->y))) = (half_t)(v_.w);
+    *(uint2*)(C_local_cast + 0) = __1;
+    tl::amd_buffer_store<half_t, 4, false>(tl::bit_cast<tl::thread_buffer<half_t, 4>>(*(uint2*)(C_local_cast + 0)), reinterpret_cast<half_t*>(C), (((((((((int)blockIdx.y) * 131072) + ((((int)threadIdx.x) >> 6) * 65536)) + ((i_13 >> 3) * 16384)) + ((((int)threadIdx.x) & 15) * 1024)) + (((int)blockIdx.x) * 128)) + ((i_13 & 7) * 16)) + (((((int)threadIdx.x) & 63) >> 4) * 4)), true, 1048576);
+  }
+}
+
+
